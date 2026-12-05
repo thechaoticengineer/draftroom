@@ -51,4 +51,4 @@ The first command tests autosave, draft persistence, review annotations, and rec
 
 ## Release a version
 
-GitHub Actions runs the Qt tests and builds an Arch x86-64 package on pushes and pull requests targeting `main`. For a release, set `pkgver` and `pkgrel` in `pkgbuild/PKGBUILD` and push a tag matching `pkgver`, such as `v0.1.0`. After the tests and package build succeed, the workflow publishes the package to GitHub Releases.
+GitHub Actions runs the Qt tests and builds an Arch x86-64 package on pushes and pull requests targeting `main`. For a release, update the version in `src/main.cpp` and `pkgbuild/PKGBUILD`, then push a tag matching `pkgver`, such as `v0.1.1`. After the tests and package build succeed, the workflow publishes the package to GitHub Releases.

@@ -15,7 +15,7 @@ int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName("draftroom");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion("0.1.1");
     app.setDesktopFileName("draftroom");
     app.setWindowIcon(QIcon::fromTheme("draftroom"));
     QQuickStyle::setStyle("Material");

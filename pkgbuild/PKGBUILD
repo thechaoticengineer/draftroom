@@ -1,5 +1,5 @@
 pkgname=draftroom
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='An English writing practice editor with Codex feedback'
 arch=('x86_64' 'aarch64')
