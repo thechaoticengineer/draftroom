@@ -39,6 +39,7 @@ public:
     Q_INVOKABLE void start(int begin, int end);
     Q_INVOKABLE void cancel();
     Q_INVOKABLE int findingAt(int position) const;
+    Q_INVOKABLE int findingAtPoint(qreal x, qreal y) const;
     Q_INVOKABLE int findingStart(int index) const;
     Q_INVOKABLE void reveal(int index);
 

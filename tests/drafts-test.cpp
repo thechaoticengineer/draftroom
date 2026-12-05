@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTemporaryDir>
@@ -128,7 +129,7 @@ private slots:
         QCOMPARE(engine.rootObjects().size(), 1);
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
-        auto *editor = window->findChild<QObject *>("editor");
+        auto *editor = window->findChild<QQuickItem *>("editor");
         auto *button = window->findChild<QObject *>("reviewButton");
         auto *scope = window->findChild<QObject *>("reviewScope");
         QVERIFY(editor);
@@ -169,24 +170,58 @@ private slots:
         review.reveal(0);
         QVERIFY(review.findings().first().toMap().value("example").toString().isEmpty());
 
+        QVERIFY(QMetaObject::invokeMethod(editor, "deselect"));
+        QVERIFY(window->setProperty("reviewOpen", false));
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *tooltip = window->findChild<QObject *>("findingTooltip");
+        QVERIFY(tooltip);
+        QRectF caret;
+        QVERIFY(QMetaObject::invokeMethod(editor, "positionToRectangle", Q_RETURN_ARG(QRectF, caret),
+                                          Q_ARG(int, start + 5)));
+        const auto underlined = editor->mapToScene(QPointF(caret.x() + 2, caret.center().y())).toPoint();
+        QTest::mouseMove(window, underlined);
+        QTRY_VERIFY(tooltip->property("opened").toBool());
+        auto *explanation = window->findChild<QObject *>("hoverExplanation");
+        auto *hint = window->findChild<QObject *>("hoverHint");
+        QVERIFY(explanation && hint);
+        QCOMPARE(explanation->property("text").toString(), "The action started on Monday and continues now.");
+        QCOMPARE(hint->property("text").toString(), "Try the present perfect continuous to connect those two times.");
+
         const auto screenshot = qEnvironmentVariable("DRAFTROOM_SCREENSHOT");
         if (!screenshot.isEmpty()) {
-            QVERIFY(QMetaObject::invokeMethod(editor, "deselect"));
             QVERIFY(drafts.save());
             QTRY_VERIFY(window->isExposed());
             QTRY_VERIFY(window->grabWindow().save(screenshot));
         }
 
+        const auto blank = editor->mapToScene(QPointF(editor->width() - 44, caret.center().y())).toPoint();
+        QTest::mouseMove(window, blank);
+        QTRY_VERIFY(!tooltip->property("opened").toBool());
+
         QTextCursor edit(document);
         edit.setPosition(0);
-        edit.insertText("First draft.\n\n");
-        const int shifted = start + QString("First draft.\n\n").size();
+        const QString prefix = QString("First draft.\n").repeated(40);
+        edit.insertText(prefix);
+        const int shifted = start + prefix.size();
         QTRY_COMPARE(review.findingStart(0), shifted);
+        auto *scrollView = window->findChild<QObject *>("editorScroll");
+        QVERIFY(scrollView);
+        auto *viewport = scrollView->property("contentItem").value<QObject *>();
+        QVERIFY(viewport);
+        QTRY_VERIFY(viewport->property("contentHeight").toDouble() > viewport->property("height").toDouble());
+        const auto scrollEnd = viewport->property("contentHeight").toDouble() - viewport->property("height").toDouble();
+        QVERIFY(viewport->setProperty("contentY", scrollEnd));
+        QVERIFY(QMetaObject::invokeMethod(editor, "positionToRectangle", Q_RETURN_ARG(QRectF, caret),
+                                          Q_ARG(int, shifted + 5)));
+        QTest::mouseMove(window, editor->mapToScene(QPointF(caret.x() + 2, caret.center().y())).toPoint());
+        QTRY_VERIFY(tooltip->property("opened").toBool());
+
         edit.setPosition(shifted);
         edit.setPosition(shifted + excerpt.size(), QTextCursor::KeepAnchor);
         edit.insertText("I have been working");
         QTRY_COMPARE(review.findingStart(0), -1);
         QTRY_VERIFY(!review.findings().first().toMap().value("located").toBool());
+        QTRY_VERIFY(!tooltip->property("opened").toBool());
         review.reveal(0);
         QCOMPARE(review.findings().first().toMap().value("example").toString(), "I’ve been working");
         QVERIFY(drafts.body().contains("I have been working"));

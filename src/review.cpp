@@ -3,11 +3,13 @@
 #include "draftdocument.h"
 #include "drafts.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QStandardPaths>
+#include <QTextDocument>
 #include <algorithm>
 
 Review::Review(Drafts &drafts, DraftDocument &document, const QString &executable, QObject *parent)
@@ -270,6 +272,12 @@ int Review::findingAt(int position) const
             return i;
     }
     return -1;
+}
+
+int Review::findingAtPoint(qreal x, qreal y) const
+{
+    const auto *document = m_document.document();
+    return document ? findingAt(document->documentLayout()->hitTest(QPointF(x, y), Qt::ExactHit)) : -1;
 }
 
 int Review::findingStart(int index) const

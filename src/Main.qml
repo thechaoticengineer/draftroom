@@ -122,6 +122,61 @@ ApplicationWindow {
         function onActiveChanged() { window.loadDraft() }
     }
 
+    ToolTip {
+        id: findingTooltip
+        objectName: "findingTooltip"
+        parent: Overlay.overlay
+
+        readonly property point pointer: editorScroll.mapToItem(parent, findingHover.point.position)
+        readonly property var finding: {
+            if (!findingHover.hovered || review.findings.length === 0 || editor.length === 0)
+                return null
+
+            const viewport = editorScroll.contentItem
+            const point = findingHover.point.position
+            const x = point.x - viewport.x + viewport.contentX - editor.x - editor.leftPadding
+            const y = point.y - viewport.y + viewport.contentY - editor.y - editor.topPadding
+            const index = review.findingAtPoint(x, y)
+            return index >= 0 ? review.findings[index] : null
+        }
+
+        visible: finding !== null
+        delay: 300
+        timeout: -1
+        text: finding ? finding.explanation : ""
+        width: parent ? Math.min(340, parent.width - 24) : 340
+        x: parent ? Math.max(12, Math.min(pointer.x + 14, parent.width - width - 12)) : 0
+        y: parent && pointer.y + height + 30 > parent.height
+            ? Math.max(12, pointer.y - height - 14) : pointer.y + 18
+        enter: Transition {}
+        exit: Transition {}
+
+        contentItem: ColumnLayout {
+            spacing: 6
+            Label {
+                objectName: "hoverExplanation"
+                Layout.fillWidth: true
+                text: findingTooltip.text
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+            Label {
+                objectName: "hoverHint"
+                Layout.fillWidth: true
+                text: findingTooltip.finding ? findingTooltip.finding.hint : ""
+                visible: text.length > 0
+                color: window.muted
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+        }
+        background: Rectangle {
+            color: "#23252a"
+            border.color: window.outline
+            radius: theme.radius
+        }
+    }
+
     Shortcut { sequences: [StandardKey.New]; onActivated: drafts.newDraft() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: drafts.save() }
     Shortcut { sequences: [StandardKey.Quit]; onActivated: window.close() }
@@ -346,6 +401,11 @@ ApplicationWindow {
                         Layout.fillHeight: true
                         Layout.topMargin: 14
                         contentWidth: availableWidth
+
+                        HoverHandler {
+                            id: findingHover
+                            parent: editorScroll
+                        }
 
                         TextArea {
                             id: editor
