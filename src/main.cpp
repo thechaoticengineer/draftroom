@@ -1,3 +1,4 @@
+#include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlApplicationEngine>
@@ -15,7 +16,12 @@ int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName("draftroom");
-    app.setApplicationVersion("0.1.1");
+    QFile version(":/version.txt");
+    if (!version.open(QIODevice::ReadOnly)) {
+        qCritical("Could not read the Draftroom version.");
+        return 1;
+    }
+    app.setApplicationVersion(QString::fromUtf8(version.readAll()).trimmed());
     app.setDesktopFileName("draftroom");
     app.setWindowIcon(QIcon::fromTheme("draftroom"));
     QQuickStyle::setStyle("Material");

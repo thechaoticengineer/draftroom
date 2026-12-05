@@ -20,14 +20,26 @@ jobs:
     container: archlinux:base-devel
     steps:
       - name: Install Arch build dependencies
-        run: >-
-          pacman -Syu --noconfirm --needed dbus git noto-fonts
-          qt6-base qt6-declarative qt6-wayland xdg-desktop-portal
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Syu --noconfirm --needed dbus git noto-fonts \
+            qt6-base qt6-declarative qt6-wayland xdg-desktop-portal
 
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Set the version from the release tag
+        if: github.ref_type == 'tag'
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            printf '%s\n' "${BASH_REMATCH[1]}" > VERSION
+          else
+            printf 'Expected a version tag in the form vMAJOR.MINOR.PATCH. Got %s.\n' "$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
 
       - name: Prepare the package builder
         run: |
@@ -43,13 +55,6 @@ jobs:
         id: package
         working-directory: pkgbuild
         run: |
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            version=$(runuser -u builder -- makepkg --printsrcinfo | awk '$1 == "pkgver" { print $3 }')
-            if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
-              printf 'Release tag %s must match package version %s.\n' "$GITHUB_REF_NAME" "$version" >&2
-              exit 1
-            fi
-          fi
           runuser -u builder -- makepkg --noconfirm
           package=$(runuser -u builder -- makepkg --packagelist)
           test -f "$package"

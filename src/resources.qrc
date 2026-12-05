@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="version.txt">../VERSION</file>
         <file>Main.qml</file>
         <file>ReviewPanel.qml</file>
         <file>review-prompt.txt</file>
