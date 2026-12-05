@@ -6,6 +6,7 @@
 #include <QStandardPaths>
 
 #include "drafts.h"
+#include "review.h"
 #include "theme.h"
 
 int main(int argc, char **argv)
@@ -18,9 +19,11 @@ int main(int argc, char **argv)
     QQuickStyle::setStyle("Material");
 
     Drafts drafts(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+    Review review(drafts);
     Theme theme;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("drafts", &drafts);
+    engine.rootContext()->setContextProperty("review", &review);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())

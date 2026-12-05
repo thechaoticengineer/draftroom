@@ -1,5 +1,8 @@
 <RCC>
     <qresource prefix="/">
         <file>Main.qml</file>
+        <file>ReviewPanel.qml</file>
+        <file>review-prompt.txt</file>
+        <file>review-schema.json</file>
     </qresource>
 </RCC>

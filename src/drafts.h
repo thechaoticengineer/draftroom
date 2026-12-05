@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDir>
+#include <QJsonObject>
 #include <QLockFile>
 #include <QObject>
 #include <QStringList>
@@ -28,6 +29,8 @@ public:
     bool editable() const { return m_editable; }
     bool dirty() const { return m_dirty; }
     QString error() const { return m_error; }
+    QJsonObject review() const { return current().review; }
+    void setReview(int index, const QJsonObject &review);
 
     Q_INVOKABLE void setTitle(const QString &title);
     Q_INVOKABLE void setBody(const QString &body);
@@ -38,6 +41,7 @@ public:
 signals:
     void titlesChanged();
     void activeChanged();
+    void bodyChanged();
     void saveStatusChanged();
 
 private:
@@ -45,6 +49,7 @@ private:
         QString id;
         QString title;
         QString body;
+        QJsonObject review;
     };
 
     const Draft &current() const { return m_drafts.at(m_active); }

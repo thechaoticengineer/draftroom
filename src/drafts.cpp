@@ -27,7 +27,7 @@ Drafts::Drafts(const QString &directory, QObject *parent)
     }
 
     if (m_drafts.isEmpty())
-        m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}});
+        m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}});
 }
 
 bool Drafts::load()
@@ -50,7 +50,8 @@ bool Drafts::load()
         const auto id = item.value("id").toString();
         if (QUuid(id).isNull() || !item.value("title").isString() || !item.value("body").isString())
             return false;
-        loaded.append({id, item.value("title").toString(), item.value("body").toString()});
+        loaded.append({id, item.value("title").toString(), item.value("body").toString(),
+                       item.value("review").toObject()});
     }
     m_drafts = std::move(loaded);
     m_active = active;
@@ -80,6 +81,13 @@ void Drafts::setBody(const QString &body)
         return;
     current().body = body;
     markDirty();
+    emit bodyChanged();
+}
+
+void Drafts::setReview(int index, const QJsonObject &review)
+{
+    m_drafts[index].review = review;
+    markDirty();
 }
 
 bool Drafts::openDraft(int index)
@@ -98,7 +106,7 @@ void Drafts::newDraft()
 {
     if (!m_editable || !save())
         return;
-    m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}});
+    m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}});
     m_active = m_drafts.size() - 1;
     markDirty();
     emit titlesChanged();
@@ -121,8 +129,10 @@ bool Drafts::save()
     m_autosave.stop();
 
     QJsonArray rows;
-    for (const auto &draft : m_drafts)
-        rows.append(QJsonObject{{"id", draft.id}, {"title", draft.title}, {"body", draft.body}});
+    for (const auto &draft : m_drafts) {
+        rows.append(QJsonObject{{"id", draft.id}, {"title", draft.title}, {"body", draft.body},
+                                {"review", draft.review}});
+    }
     const QJsonObject root{{"version", 1}, {"active", m_active}, {"drafts", rows}};
     const auto data = QJsonDocument(root).toJson(QJsonDocument::Compact);
     QSaveFile file(m_directory.filePath("drafts.json"));

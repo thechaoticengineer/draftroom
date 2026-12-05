@@ -3,5 +3,6 @@ CONFIG += c++17 testcase
 TARGET = draftroom-tests
 INCLUDEPATH += ../src
 
-HEADERS += ../src/drafts.h
-SOURCES += drafts-test.cpp ../src/drafts.cpp
+HEADERS += ../src/drafts.h ../src/review.h ../src/theme.h
+SOURCES += drafts-test.cpp ../src/drafts.cpp ../src/review.cpp ../src/theme.cpp
+RESOURCES += ../src/resources.qrc

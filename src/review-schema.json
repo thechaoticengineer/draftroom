@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "assessment": { "type": "string" },
+    "progress": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "line": { "type": "integer" },
+          "excerpt": { "type": "string" },
+          "category": { "type": "string", "enum": ["grammar", "usage", "clarity", "style"] },
+          "explanation": { "type": "string" },
+          "hint": { "type": "string" },
+          "example": { "type": "string" }
+        },
+        "required": ["line", "excerpt", "category", "explanation", "hint", "example"]
+      }
+    }
+  },
+  "required": ["assessment", "progress", "findings"]
+}
