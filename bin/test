@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+mkdir -p "$project_dir/build/tests"
+cd "$project_dir/build/tests"
+qmake6 "$project_dir/tests/draftroom-tests.pro"
+make -j"$(nproc)"
+QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 GSETTINGS_BACKEND=memory ./draftroom-tests "$@"
