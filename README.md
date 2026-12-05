@@ -2,7 +2,7 @@
 
 ![Draftroom reviewing a selected sentence](docs/draftroom.png)
 
-Draftroom is a local desktop editor for practicing written English while working toward a Substack post. You write the draft and make each revision. Codex points to specific passages, explains its feedback, and gives you a hint before you try a change.
+Draftroom is a prototype desktop editor that wraps the Codex CLI to help you improve your written English while drafting Substack posts. You write the draft and make each revision. Codex points to specific passages, explains its feedback, and gives you a hint before you try a change.
 
 ## Run on Omarchy
 
