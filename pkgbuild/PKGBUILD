@@ -1,0 +1,20 @@
+pkgname=draftroom
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='An English writing practice editor with Codex feedback'
+arch=('x86_64' 'aarch64')
+license=('custom')
+options=('!debug')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'xdg-desktop-portal')
+makedepends=('gcc' 'make')
+optdepends=('xdg-desktop-portal-gtk: desktop file picker')
+
+build() {
+    "$startdir/../bin/build"
+}
+
+package() {
+    install -Dm755 "$startdir/../build/draftroom" "$pkgdir/usr/bin/draftroom"
+    install -Dm644 "$startdir/draftroom.desktop" "$pkgdir/usr/share/applications/draftroom.desktop"
+    install -Dm644 "$startdir/draftroom.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/draftroom.svg"
+}

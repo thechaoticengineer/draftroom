@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Draftroom
+Comment=Practice English while drafting Substack posts
+Exec=draftroom
+Icon=draftroom
+Terminal=false
+Categories=Office;TextEditor;
+StartupWMClass=draftroom

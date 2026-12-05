@@ -1,0 +1,43 @@
+# Draftroom
+
+![Draftroom reviewing a selected sentence](docs/draftroom.png)
+
+Draftroom is a local desktop editor for practicing written English while working toward a Substack post. You write the draft and make each revision. Codex points to specific passages, explains its feedback, and gives you a hint before you try a change.
+
+## Run on Omarchy
+
+```sh
+./bin/build
+./build/draftroom
+```
+
+Build with Qt 6, `qmake6`, `make`, and a C++17 compiler. Recording import and export use the desktop file chooser. Reviews require the Codex CLI, a signed-in session (`codex login`), and access to GPT-6.2 Sol.
+
+For a launcher entry, `./bin/install` builds and installs the local Arch package. To build the package alone, run `makepkg -f` from `pkgbuild/`.
+
+## Write and revise
+
+1. Pick a draft or choose **New draft**. Draftroom saves your title and text as you work and reopens the most recent draft.
+2. Select a passage or leave the cursor in the body and choose **Review with Codex**. The panel shows an assessment, underlined passages, and a hint for each finding. Click an underlined passage to find its note, or click the quotation in a note to jump back to it.
+3. Try a change in the editor. After you edit the marked passage, **Show example** reveals a local suggestion when one is available. Review again to get feedback on the latest version and what improved since the previous comparable review.
+4. Choose **Attach audio** to add your recording to the draft. **Play** opens it in your audio player. When ready, copy your title into a new Substack article, use **Copy body** to transfer your text, and upload the file exported by **Save audio**. [Substack voiceover instructions](https://support.substack.com/hc/en-us/articles/7265784112916-How-do-I-add-a-voiceover-to-my-Substack-post)
+
+The draft library and copies of recordings live under `${XDG_DATA_HOME:-$HOME/.local/share}/draftroom`. Starting a review sends the title, selected text or draft body, and the previous reviewed text and assessment to Codex for comparison.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+N | New draft |
+| Ctrl+S | Save now |
+| Ctrl+Enter | Review the selection or draft |
+| Ctrl+Z | Undo a text edit |
+| Ctrl+Shift+Z | Redo a text edit |
+| Ctrl+Q | Close Draftroom |
+
+## Verify
+
+```sh
+./bin/test
+DRAFTROOM_LIVE_CODEX=1 ./bin/test liveCodexReviewAndRevision
+```
+
+The first command tests autosave, draft persistence, review annotations, and recording attachment and export. The second sends two versions of a fictional draft to the signed-in Codex CLI.
