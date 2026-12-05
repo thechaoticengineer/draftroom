@@ -113,6 +113,7 @@ private slots:
         Drafts drafts(directory.path());
         drafts.setTitle("A habit worth keeping");
         drafts.setBody(opening + line + closing);
+        drafts.setReview(0, {{"assessment", "The opening is clear."}});
         DraftDocument editorDocument;
         Review review(drafts, editorDocument, QCoreApplication::applicationFilePath());
         Publishing publishing(drafts);
@@ -129,8 +130,12 @@ private slots:
         QVERIFY(window);
         auto *editor = window->findChild<QObject *>("editor");
         auto *button = window->findChild<QObject *>("reviewButton");
+        auto *scope = window->findChild<QObject *>("reviewScope");
         QVERIFY(editor);
         QVERIFY(button);
+        QVERIFY(scope);
+        QCOMPARE(review.score(), 0);
+        QCOMPARE(scope->property("text").toString(), "Full draft");
         const int start = opening.size();
         QVERIFY(QMetaObject::invokeMethod(editor, "select", Q_ARG(int, start), Q_ARG(int, start + line.size())));
         QCOMPARE(button->property("text").toString(), "Review selection");
@@ -139,6 +144,8 @@ private slots:
         QVERIFY2(!review.assessment().isEmpty(), qPrintable(review.status()));
         QCOMPARE(drafts.body(), opening + line + closing);
         QVERIFY(review.selectionReview());
+        QCOMPARE(review.score(), 7);
+        QCOMPARE(scope->property("text").toString(), "Selection score 7/10");
         QCOMPARE(review.findings().size(), 1);
         QCOMPARE(review.findingAt(start + 2), 0);
         QCOMPARE(review.findingStart(0), start);
@@ -320,12 +327,14 @@ private slots:
         review.start(0, 0);
         QTRY_VERIFY_WITH_TIMEOUT(!review.busy(), 90000);
         QVERIFY2(!review.assessment().isEmpty(), qPrintable(review.status()));
+        QVERIFY(review.score() >= 1 && review.score() <= 10);
         QVERIFY(!review.findings().isEmpty());
 
         drafts.setBody("I have been working on this since Monday. Yesterday I went to the park. I enjoyed the quiet.");
         review.start(0, 0);
         QTRY_VERIFY_WITH_TIMEOUT(!review.busy(), 90000);
         QVERIFY2(!review.assessment().isEmpty(), qPrintable(review.status()));
+        QVERIFY(review.score() >= 1 && review.score() <= 10);
         QVERIFY(!review.progress().isEmpty());
     }
 };
@@ -349,7 +358,8 @@ int main(int argc, char **argv)
         QJsonArray findings{sample};
         if (qEnvironmentVariableIsEmpty("DRAFTROOM_SCREENSHOT"))
             findings.append(unmatched);
-        const QJsonObject response{{"assessment", "The sequence is easy to follow. Check the tense when you describe a habit that started in the past."},
+        const QJsonObject response{{"score", 7},
+                                   {"assessment", "The sequence is easy to follow. Check the tense when you describe a habit that started in the past."},
                                    {"progress", ""}, {"findings", findings}};
         for (int i = 1; i + 1 < argc; ++i) {
             if (QByteArray(argv[i]) == "--output-last-message") {

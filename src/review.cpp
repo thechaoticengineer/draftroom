@@ -50,6 +50,12 @@ Review::~Review()
     }
 }
 
+int Review::score() const
+{
+    const int value = m_round.value("score").toInt();
+    return value >= 1 && value <= 10 ? value : 0;
+}
+
 bool Review::Finding::matches() const
 {
     return !cursor.isNull() && cursor.selectedText() == excerpt;

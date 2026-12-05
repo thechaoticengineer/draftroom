@@ -17,6 +17,7 @@ class Review : public QObject
     Q_OBJECT
     Q_PROPERTY(bool busy READ busy NOTIFY statusChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(int score READ score NOTIFY roundChanged)
     Q_PROPERTY(QString assessment READ assessment NOTIFY roundChanged)
     Q_PROPERTY(QString progress READ progress NOTIFY roundChanged)
     Q_PROPERTY(bool selectionReview READ selectionReview NOTIFY roundChanged)
@@ -28,6 +29,7 @@ public:
 
     bool busy() const { return m_busy; }
     QString status() const { return m_status; }
+    int score() const;
     QString assessment() const { return m_round.value("assessment").toString(); }
     QString progress() const { return m_round.value("progress").toString(); }
     bool selectionReview() const { return m_round.value("selection").toBool(); }

@@ -93,11 +93,20 @@ Rectangle {
                 spacing: 12
 
                 Label {
+                    objectName: "reviewScope"
                     width: parent.width
                     visible: panel.coach.assessment.length > 0
-                    text: panel.coach.selectionReview ? qsTr("Selected text") : qsTr("Full draft")
-                    color: panel.muted
-                    font.pixelSize: 13
+                    text: {
+                        if (panel.coach.score > 0) {
+                            const label = panel.coach.selectionReview
+                                ? qsTr("Selection score %1/10") : qsTr("Overall score %1/10")
+                            return label.arg(panel.coach.score)
+                        }
+                        return panel.coach.selectionReview ? qsTr("Selected text") : qsTr("Full draft")
+                    }
+                    color: panel.coach.score > 0 ? panel.accent : panel.muted
+                    font.pixelSize: panel.coach.score > 0 ? 15 : 13
+                    font.weight: panel.coach.score > 0 ? Font.DemiBold : Font.Normal
                 }
                 Label {
                     width: parent.width
