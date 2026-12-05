@@ -1,0 +1,111 @@
+name: Build and package
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - name: Install Arch build dependencies
+        run: >-
+          pacman -Syu --noconfirm --needed dbus git noto-fonts
+          qt6-base qt6-declarative qt6-wayland xdg-desktop-portal
+
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare the package builder
+        run: |
+          useradd --create-home builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+
+      - name: Run Qt tests
+        env:
+          QT_QUICK_BACKEND: software
+        run: runuser -u builder -- ./bin/test
+
+      - name: Build the Arch package
+        id: package
+        working-directory: pkgbuild
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=$(runuser -u builder -- makepkg --printsrcinfo | awk '$1 == "pkgver" { print $3 }')
+            if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+              printf 'Release tag %s must match package version %s.\n' "$GITHUB_REF_NAME" "$version" >&2
+              exit 1
+            fi
+          fi
+          runuser -u builder -- makepkg --noconfirm
+          package=$(runuser -u builder -- makepkg --packagelist)
+          test -f "$package"
+          printf 'path=%s\n' "$package" >> "$GITHUB_OUTPUT"
+
+      - name: Save the package for release
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: draftroom-arch-x86_64
+          path: ${{ steps.package.outputs.path }}
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: release-${{ github.ref }}
+    permissions:
+      contents: write
+    steps:
+      - name: Download the tested package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: draftroom-arch-x86_64
+          path: release
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          packages=(release/*.pkg.tar.zst)
+          if (( ${#packages[@]} != 1 )); then
+            printf 'Expected one Arch package in the release artifact.\n' >&2
+            exit 1
+          fi
+          package=${packages[0]}
+
+          # Keep the release in draft until its package is available to download.
+          if ! release=$(gh release view "$GITHUB_REF_NAME" --json assets,isDraft 2>/dev/null); then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+              --title "Draftroom $GITHUB_REF_NAME" --generate-notes
+            release=$(gh release view "$GITHUB_REF_NAME" --json assets,isDraft)
+          fi
+
+          asset_state=$(jq -r --arg name "${package##*/}" '.assets[] | select(.name == $name) | .state' <<< "$release")
+          if [[ -z "$asset_state" ]]; then
+            gh release upload "$GITHUB_REF_NAME" "$package"
+          elif [[ "$asset_state" != uploaded ]]; then
+            printf 'Release asset %s has state %s. Resolve the incomplete upload before publishing.\n' \
+              "${package##*/}" "$asset_state" >&2
+            exit 1
+          fi
+          if jq -e '.isDraft' <<< "$release" >/dev/null; then
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          fi

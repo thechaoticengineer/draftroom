@@ -13,7 +13,9 @@ Draftroom is a prototype desktop editor that wraps the Codex CLI to help you imp
 
 Build with Qt 6, `qmake6`, `make`, and a C++17 compiler. Recording import and export use the desktop file chooser. Reviews require the Codex CLI, a signed-in session (`codex login`), and access to GPT-6.2 Sol.
 
-For a launcher entry, `./bin/install` builds and installs the local Arch package. To build the package alone, run `makepkg -f` from `pkgbuild/`.
+Install or update a published version by downloading its `.pkg.tar.zst` from [GitHub Releases](https://github.com/thechaoticengineer/draftroom/releases) and running `sudo pacman -U` with the downloaded file. The package adds Draftroom to the Omarchy launcher.
+
+To install from a checkout, run `./bin/install`. To build the local package alone, run `makepkg -f` from `pkgbuild/`.
 
 ## Write and revise
 
@@ -46,3 +48,7 @@ DRAFTROOM_LIVE_CODEX=1 ./bin/test liveCodexReviewAndRevision
 ```
 
 The first command tests autosave, draft persistence, review annotations, and recording attachment and export. The second sends two versions of a fictional draft to the signed-in Codex CLI.
+
+## Release a version
+
+GitHub Actions runs the Qt tests and builds an Arch x86-64 package on pushes and pull requests targeting `main`. For a release, set `pkgver` and `pkgrel` in `pkgbuild/PKGBUILD` and push a tag matching `pkgver`, such as `v0.1.0`. After the tests and package build succeed, the workflow publishes the package to GitHub Releases.
