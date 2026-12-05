@@ -28,6 +28,7 @@ public:
     Q_INVOKABLE void attach(QQuickTextDocument *quickDocument);
     Q_INVOKABLE void findText(const QString &query, int start);
     Q_INVOKABLE void stepMatch(int direction);
+    Q_INVOKABLE int replaceMatches(const QString &replacement, bool all);
 
 signals:
     void searchChanged();
@@ -42,6 +43,7 @@ private:
     };
 
     QVector<ReviewMark> m_reviewMarks;
+    QString m_query;
     QVector<Match> m_matches;
     int m_activeMatch = -1;
 };

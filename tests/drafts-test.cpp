@@ -193,7 +193,7 @@ private slots:
         QVERIFY(drafts.save());
     }
 
-    void findsTextUsingTheEditorShortcuts()
+    void findsAndReplacesTextUsingTheEditorShortcuts()
     {
         QTemporaryDir directory;
         Drafts drafts(directory.path());
@@ -220,9 +220,11 @@ private slots:
 
         auto *editor = window->findChild<QObject *>("editor");
         auto *field = window->findChild<QObject *>("findField");
+        auto *replacement = window->findChild<QObject *>("replaceField");
+        auto *replaceAll = window->findChild<QObject *>("replaceAllButton");
         auto *count = window->findChild<QObject *>("findCount");
         auto *scrollView = window->findChild<QObject *>("editorScroll");
-        QVERIFY(editor && field && count && scrollView);
+        QVERIFY(editor && field && replacement && replaceAll && count && scrollView);
         auto *viewport = scrollView->property("contentItem").value<QObject *>();
         QVERIFY(viewport);
         QVERIFY(editor->setProperty("cursorPosition", 0));
@@ -241,10 +243,6 @@ private slots:
         QCOMPARE(count->property("text").toString(), "1 of 3");
         QTRY_COMPARE(viewport->property("contentY").toDouble(), 0.0);
 
-        const auto screenshot = qEnvironmentVariable("DRAFTROOM_SCREENSHOT");
-        if (!screenshot.isEmpty())
-            QTRY_VERIFY(window->grabWindow().save(screenshot));
-
         const int position = editorDocument.matchPosition();
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(editor->property("activeFocus").toBool());
@@ -257,11 +255,48 @@ private slots:
         QTest::keyClick(window, Qt::Key_Z);
         QCOMPARE(count->property("text").toString(), "No matches");
         drafts.newDraft();
+        drafts.setTitle("Lemon zest");
         QCOMPARE(editorDocument.matchCount(), 0);
         auto *document = editor->property("textDocument").value<QQuickTextDocument *>()->textDocument();
         QTextCursor edit(document);
-        edit.insertText("A zest for reading.");
-        QTRY_COMPARE(count->property("text").toString(), "1 of 1");
+        const QString original = "A zest for reading.\nMore zest for tea.\nTry ZEST today.";
+        edit.insertText(original);
+        QTRY_COMPARE(count->property("text").toString(), "1 of 3");
+
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(editor->property("activeFocus").toBool());
+        QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+        QTRY_VERIFY(replacement->property("activeFocus").toBool());
+        QVERIFY(field->setProperty("text", "zest"));
+        QVERIFY(replacement->setProperty("text", "spark"));
+
+        const auto screenshot = qEnvironmentVariable("DRAFTROOM_SCREENSHOT");
+        if (!screenshot.isEmpty())
+            QTRY_VERIFY(window->grabWindow().save(screenshot));
+
+        QTest::keyClick(window, Qt::Key_Return);
+        const QString oneReplaced = "A spark for reading.\nMore zest for tea.\nTry ZEST today.";
+        QCOMPARE(drafts.body(), oneReplaced);
+        QCOMPARE(editorDocument.matchPosition(), oneReplaced.indexOf("zest"));
+        QTRY_VERIFY(editor->property("activeFocus").toBool());
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(drafts.body(), original);
+
+        QVERIFY(replacement->setProperty("text", "ZEST!"));
+        QVERIFY(QMetaObject::invokeMethod(replaceAll, "clicked"));
+        QCOMPARE(drafts.body(), "A ZEST! for reading.\nMore ZEST! for tea.\nTry ZEST! today.");
+        QCOMPARE(drafts.title(), "Lemon zest");
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(drafts.body(), original);
+
+        QVERIFY(replacement->setProperty("text", ""));
+        QVERIFY(QMetaObject::invokeMethod(replaceAll, "clicked"));
+        QCOMPARE(drafts.body(), "A  for reading.\nMore  for tea.\nTry  today.");
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(drafts.body(), original);
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(field->property("activeFocus").toBool());
+        QVERIFY(!replacement->property("visible").toBool());
     }
 
     void attachesAndExportsTheAuthorsRecording()

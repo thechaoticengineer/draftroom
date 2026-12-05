@@ -21,6 +21,7 @@ int DraftDocument::matchPosition() const
 
 void DraftDocument::findText(const QString &query, int start)
 {
+    m_query = query;
     m_matches.clear();
     m_activeMatch = -1;
     if (document() && !query.isEmpty()) {
@@ -48,6 +49,37 @@ void DraftDocument::stepMatch(int direction)
     if (const auto current = document()->findBlock(matchPosition()); current != previous)
         rehighlightBlock(current);
     emit searchChanged();
+}
+
+int DraftDocument::replaceMatches(const QString &replacement, bool all)
+{
+    const QString query = m_query;
+    findText(query, matchPosition());
+    if (m_matches.isEmpty())
+        return -1;
+
+    // Work backwards through the original matches so edits do not shift the remaining ranges.
+    const auto matches = m_matches;
+    const int first = all ? 0 : m_activeMatch;
+    const int last = all ? matchCount() - 1 : m_activeMatch;
+    QTextCursor edit(document());
+    edit.beginEditBlock();
+    for (int index = last; index >= first; --index) {
+        const auto &match = matches.at(index);
+        edit.setPosition(match.start);
+        edit.setPosition(match.end, QTextCursor::KeepAnchor);
+        if (edit.selectedText() == replacement)
+            continue;
+        if (replacement.isEmpty())
+            edit.removeSelectedText();
+        else
+            edit.insertText(replacement);
+    }
+    edit.endEditBlock();
+
+    const int position = edit.position();
+    findText(query, position);
+    return position;
 }
 
 void DraftDocument::setReviewMarks(QVector<ReviewMark> marks)

@@ -25,6 +25,7 @@ ApplicationWindow {
     property bool loadingDraft: true
     property bool reviewOpen: false
     property bool findOpen: false
+    property bool replaceOpen: false
 
     function loadDraft() {
         loadingDraft = true
@@ -42,18 +43,21 @@ ApplicationWindow {
         review.start(editor.selectionStart, editor.selectionEnd)
     }
 
-    function openFind() {
+    function openFind(withReplace) {
+        replaceOpen = withReplace
         if (!findOpen) {
             findOpen = true
             searchFromCursor()
         }
-        findField.forceActiveFocus()
-        findField.selectAll()
+        const field = withReplace && findField.length > 0 ? replaceField : findField
+        field.forceActiveFocus()
+        field.selectAll()
     }
 
     function closeFind() {
         const position = editorDocument.matchPosition
         findOpen = false
+        replaceOpen = false
         editorDocument.findText("", 0)
         if (position >= 0)
             editor.cursorPosition = position
@@ -75,6 +79,20 @@ ApplicationWindow {
     function stepFind(direction) {
         editorDocument.stepMatch(direction)
         scrollToMatch()
+    }
+
+    function replaceFound(all) {
+        if (!replaceOpen || !drafts.editable)
+            return
+        const editedPosition = editorDocument.replaceMatches(replaceField.text, all)
+        if (editedPosition < 0)
+            return
+
+        const nextMatch = editorDocument.matchPosition
+        editor.cursorPosition = !all && nextMatch >= 0 ? nextMatch : editedPosition
+        editor.forceActiveFocus()
+        if (!all)
+            scrollToMatch()
     }
 
     function scrollToMatch() {
@@ -107,7 +125,8 @@ ApplicationWindow {
     Shortcut { sequences: [StandardKey.New]; onActivated: drafts.newDraft() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: drafts.save() }
     Shortcut { sequences: [StandardKey.Quit]; onActivated: window.close() }
-    Shortcut { sequences: [StandardKey.Find]; onActivated: window.openFind() }
+    Shortcut { sequences: [StandardKey.Find]; onActivated: window.openFind(false) }
+    Shortcut { sequence: "Ctrl+H"; enabled: drafts.editable; onActivated: window.openFind(true) }
     Shortcut { sequence: "Escape"; enabled: window.findOpen; onActivated: window.closeFind() }
     Shortcut {
         sequences: ["Ctrl+Return", "Ctrl+Enter"]
@@ -289,6 +308,35 @@ ApplicationWindow {
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Close search (Esc)")
                             onClicked: window.closeFind()
+                        }
+                    }
+                    RowLayout {
+                        visible: window.findOpen && window.replaceOpen
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 26
+                        Layout.rightMargin: 26
+                        Layout.topMargin: 6
+                        spacing: 6
+
+                        TextField {
+                            id: replaceField
+                            objectName: "replaceField"
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Replace with")
+                            Accessible.name: placeholderText
+                            Material.containerStyle: Material.Filled
+                            onAccepted: window.replaceFound(false)
+                        }
+                        Button {
+                            text: qsTr("Replace")
+                            enabled: drafts.editable && editorDocument.matchCount > 0
+                            onClicked: window.replaceFound(false)
+                        }
+                        Button {
+                            objectName: "replaceAllButton"
+                            text: qsTr("Replace all")
+                            enabled: drafts.editable && editorDocument.matchCount > 0
+                            onClicked: window.replaceFound(true)
                         }
                     }
                     ScrollView {

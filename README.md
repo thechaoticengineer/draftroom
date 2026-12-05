@@ -29,10 +29,12 @@ The draft library and copies of recordings live under `${XDG_DATA_HOME:-$HOME/.l
 | Ctrl+N | New draft |
 | Ctrl+S | Save now |
 | Ctrl+F | Find in the current draft body |
+| Ctrl+H | Find and replace in the current draft body |
 | Enter / Shift+Enter | Next or previous match in the find bar |
+| Enter | Replace the active match from the replacement field |
 | Esc | Close the find bar and return to the editor |
 | Ctrl+Enter | Review the selection or draft |
-| Ctrl+Z | Undo a text edit |
+| Ctrl+Z | Undo a text edit or a batch replacement |
 | Ctrl+Shift+Z | Redo a text edit |
 | Ctrl+Q | Close Draftroom |
 
