@@ -6,6 +6,7 @@
 #include <QStandardPaths>
 
 #include "drafts.h"
+#include "publishing.h"
 #include "review.h"
 #include "theme.h"
 
@@ -20,10 +21,12 @@ int main(int argc, char **argv)
 
     Drafts drafts(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
     Review review(drafts);
+    Publishing publishing(drafts);
     Theme theme;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("drafts", &drafts);
     engine.rootContext()->setContextProperty("review", &review);
+    engine.rootContext()->setContextProperty("publishing", &publishing);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())

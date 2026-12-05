@@ -231,5 +231,47 @@ ApplicationWindow {
                 onDismiss: window.reviewOpen = false
             }
         }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Button {
+                enabled: drafts.editable && !publishing.busy
+                text: publishing.audioName ? qsTr("Replace audio") : qsTr("Attach audio")
+                onClicked: publishing.attachAudio()
+            }
+            Label {
+                Layout.fillWidth: true
+                text: publishing.audioName
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: window.muted
+            }
+            Button {
+                visible: !!publishing.audioName
+                text: qsTr("Play")
+                onClicked: publishing.playAudio()
+            }
+            Button {
+                visible: !!publishing.audioName
+                enabled: !publishing.busy
+                text: qsTr("Save audio")
+                onClicked: publishing.saveAudio()
+            }
+            Button {
+                text: qsTr("Copy body")
+                enabled: editor.length > 0
+                onClicked: publishing.copyBody()
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            visible: !!publishing.status
+            text: publishing.status
+            wrapMode: Text.Wrap
+            color: window.muted
+        }
     }
 }

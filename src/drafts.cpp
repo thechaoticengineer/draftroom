@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMimeDatabase>
 #include <QSaveFile>
 #include <QUuid>
 
@@ -27,7 +28,7 @@ Drafts::Drafts(const QString &directory, QObject *parent)
     }
 
     if (m_drafts.isEmpty())
-        m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}});
+        m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}, {}});
 }
 
 bool Drafts::load()
@@ -51,7 +52,7 @@ bool Drafts::load()
         if (QUuid(id).isNull() || !item.value("title").isString() || !item.value("body").isString())
             return false;
         loaded.append({id, item.value("title").toString(), item.value("body").toString(),
-                       item.value("review").toObject()});
+                       item.value("review").toObject(), item.value("audio").toObject()});
     }
     m_drafts = std::move(loaded);
     m_active = active;
@@ -90,6 +91,47 @@ void Drafts::setReview(int index, const QJsonObject &review)
     markDirty();
 }
 
+QString Drafts::audioPath() const
+{
+    const auto name = current().audio.value("file").toString();
+    if (name.isEmpty() || name == "." || name == ".." || QFileInfo(name).fileName() != name)
+        return {};
+    return m_directory.filePath("audio/" + name);
+}
+
+QString Drafts::attachAudio(const QString &source)
+{
+    const QFileInfo original(source);
+    if (!m_editable || !original.isFile() || original.size() == 0)
+        return tr("Choose a nonempty audio file.");
+    const auto mime = QMimeDatabase().mimeTypeForFile(original).name();
+    if (!mime.startsWith("audio/") && mime != "application/ogg")
+        return tr("Choose an audio file such as MP3, M4A, or WAV.");
+
+    if (!m_directory.mkpath("audio"))
+        return tr("Could not create the audio folder.");
+    const QString fileName = QUuid::createUuid().toString(QUuid::WithoutBraces)
+        + (original.suffix().isEmpty() ? QString() : "." + original.suffix());
+    const QString copy = m_directory.filePath("audio/" + fileName);
+    QFile file(source);
+    if (!file.copy(copy))
+        return tr("Could not copy the recording. %1").arg(file.errorString());
+
+    const auto oldAudio = current().audio;
+    const auto oldPath = audioPath();
+    current().audio = {{"file", fileName}, {"name", original.fileName()}};
+    markDirty();
+    if (!save()) {
+        current().audio = oldAudio;
+        QFile::remove(copy);
+        return tr("Could not save the recording with this draft.");
+    }
+    if (!oldPath.isEmpty())
+        QFile::remove(oldPath);
+    emit audioChanged();
+    return {};
+}
+
 bool Drafts::openDraft(int index)
 {
     if (!m_editable || index < 0 || index >= m_drafts.size() || !save())
@@ -106,7 +148,7 @@ void Drafts::newDraft()
 {
     if (!m_editable || !save())
         return;
-    m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}});
+    m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}, {}});
     m_active = m_drafts.size() - 1;
     markDirty();
     emit titlesChanged();
@@ -131,7 +173,7 @@ bool Drafts::save()
     QJsonArray rows;
     for (const auto &draft : m_drafts) {
         rows.append(QJsonObject{{"id", draft.id}, {"title", draft.title}, {"body", draft.body},
-                                {"review", draft.review}});
+                                {"review", draft.review}, {"audio", draft.audio}});
     }
     const QJsonObject root{{"version", 1}, {"active", m_active}, {"drafts", rows}};
     const auto data = QJsonDocument(root).toJson(QJsonDocument::Compact);

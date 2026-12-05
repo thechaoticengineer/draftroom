@@ -31,6 +31,9 @@ public:
     QString error() const { return m_error; }
     QJsonObject review() const { return current().review; }
     void setReview(int index, const QJsonObject &review);
+    QString audioName() const { return current().audio.value("name").toString(); }
+    QString audioPath() const;
+    QString attachAudio(const QString &source);
 
     Q_INVOKABLE void setTitle(const QString &title);
     Q_INVOKABLE void setBody(const QString &body);
@@ -42,6 +45,7 @@ signals:
     void titlesChanged();
     void activeChanged();
     void bodyChanged();
+    void audioChanged();
     void saveStatusChanged();
 
 private:
@@ -50,6 +54,7 @@ private:
         QString title;
         QString body;
         QJsonObject review;
+        QJsonObject audio;
     };
 
     const Draft &current() const { return m_drafts.at(m_active); }

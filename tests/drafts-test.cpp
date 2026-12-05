@@ -1,3 +1,8 @@
+#include <QClipboard>
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVirtualObject>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -10,8 +15,42 @@
 #include <QtTest>
 
 #include "drafts.h"
+#include "publishing.h"
 #include "review.h"
 #include "theme.h"
+
+namespace {
+const QString portalPath = "/org/freedesktop/portal/desktop";
+
+class TestFileChooser : public QDBusVirtualObject
+{
+public:
+    QString source;
+    QString destination;
+    QString currentName;
+
+    QString introspect(const QString &) const override { return {}; }
+
+    bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override
+    {
+        if (message.interface() != "org.freedesktop.portal.FileChooser" || message.arguments().size() != 3)
+            return false;
+        const auto options = qdbus_cast<QVariantMap>(message.arguments().at(2));
+        const QString sender = message.service().mid(1).replace('.', '_');
+        const auto request = portalPath + "/request/" + sender + '/' + options.value("handle_token").toString();
+        const bool saving = message.member() == "SaveFile";
+        if (saving)
+            currentName = options.value("current_name").toString();
+
+        connection.send(message.createReply(QVariant::fromValue(QDBusObjectPath(request))));
+        auto response = QDBusMessage::createTargetedSignal(message.service(), request,
+            "org.freedesktop.portal.Request", "Response");
+        const QString path = saving ? destination : source;
+        response << uint(0) << QVariantMap{{"uris", QStringList{QUrl::fromLocalFile(path).toString()}}};
+        return connection.send(response);
+    }
+};
+}
 
 class DraftroomTests : public QObject
 {
@@ -74,10 +113,12 @@ private slots:
         drafts.setTitle("A habit worth keeping");
         drafts.setBody(opening + line + closing);
         Review review(drafts, QCoreApplication::applicationFilePath());
+        Publishing publishing(drafts);
         Theme theme;
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("drafts", &drafts);
         engine.rootContext()->setContextProperty("review", &review);
+        engine.rootContext()->setContextProperty("publishing", &publishing);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.load(QUrl("qrc:/Main.qml"));
         QCOMPARE(engine.rootObjects().size(), 1);
@@ -129,6 +170,59 @@ private slots:
         QCOMPARE(review.findings().first().toMap().value("example").toString(), "I’ve been working");
         QVERIFY(drafts.body().contains("I have been working"));
         QVERIFY(drafts.save());
+    }
+
+    void attachesAndExportsTheAuthorsRecording()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        TestFileChooser chooser;
+        chooser.source = directory.filePath("My recording.wav");
+        chooser.destination = directory.filePath("Saved recording.wav");
+        const auto wave = QByteArray::fromHex("524946462600000057415645666d74201000000001000100"
+                                              "401f0000803e00000200100064617461020000000000");
+        QFile source(chooser.source);
+        QVERIFY(source.open(QIODevice::WriteOnly));
+        QCOMPARE(source.write(wave), wave.size());
+        source.close();
+
+        auto connection = QDBusConnection::connectToBus(qEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"),
+                                                        "draftroom-test-portal");
+        QVERIFY(connection.registerService("org.freedesktop.portal.Desktop"));
+        QVERIFY(connection.registerVirtualObject(portalPath, &chooser));
+        const auto library = directory.filePath("library");
+        {
+            Drafts drafts(library);
+            Publishing publishing(drafts);
+            drafts.setBody("My own words.");
+            publishing.copyBody();
+            QCOMPARE(QGuiApplication::clipboard()->text(), drafts.body());
+
+            publishing.attachAudio();
+            QTRY_VERIFY(!publishing.busy());
+            QVERIFY2(!drafts.audioPath().isEmpty(), qPrintable(publishing.status()));
+            QVERIFY(drafts.audioPath() != chooser.source);
+            QCOMPARE(publishing.audioName(), "My recording.wav");
+            publishing.saveAudio();
+            QTRY_VERIFY(!publishing.busy());
+            QCOMPARE(chooser.currentName, "My recording.wav");
+            QCOMPARE(publishing.status(), "Recording saved.");
+
+            QFile exported(chooser.destination);
+            QVERIFY(exported.open(QIODevice::ReadOnly));
+            QCOMPARE(exported.readAll(), wave);
+            QVERIFY(source.open(QIODevice::ReadOnly));
+            QCOMPARE(source.readAll(), wave);
+            drafts.newDraft();
+            QVERIFY(drafts.audioPath().isEmpty());
+            QVERIFY(drafts.openDraft(0));
+            QVERIFY(drafts.save());
+        }
+        Drafts reopened(library);
+        QCOMPARE(reopened.audioName(), "My recording.wav");
+        QVERIFY(QFile::exists(reopened.audioPath()));
+        connection.unregisterObject(portalPath);
+        QDBusConnection::disconnectFromBus("draftroom-test-portal");
     }
 
     void liveCodexReviewAndRevision()
