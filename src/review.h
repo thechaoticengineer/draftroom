@@ -3,7 +3,6 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QProcess>
-#include <QQuickTextDocument>
 #include <QTemporaryDir>
 #include <QTextCursor>
 #include <QTimer>
@@ -11,7 +10,7 @@
 #include <memory>
 
 class Drafts;
-class ReviewHighlighter;
+class DraftDocument;
 
 class Review : public QObject
 {
@@ -24,7 +23,7 @@ class Review : public QObject
     Q_PROPERTY(QVariantList findings READ findings NOTIFY findingsChanged)
 
 public:
-    explicit Review(Drafts &drafts, const QString &executable = {}, QObject *parent = nullptr);
+    explicit Review(Drafts &drafts, DraftDocument &document, const QString &executable = {}, QObject *parent = nullptr);
     ~Review() override;
 
     bool busy() const { return m_busy; }
@@ -34,7 +33,6 @@ public:
     bool selectionReview() const { return m_round.value("selection").toBool(); }
     QVariantList findings() const { return m_view; }
 
-    Q_INVOKABLE void attach(QQuickTextDocument *document);
     Q_INVOKABLE void loadDraft();
     Q_INVOKABLE void start(int begin, int end);
     Q_INVOKABLE void cancel();
@@ -69,6 +67,7 @@ private:
     void setStatus(const QString &message);
 
     Drafts &m_drafts;
+    DraftDocument &m_document;
     QString m_executable;
     QProcess m_process;
     QTimer m_timeout;
@@ -85,5 +84,4 @@ private:
     QJsonObject m_round;
     QVector<Finding> m_findings;
     QVariantList m_view;
-    ReviewHighlighter *m_highlighter;
 };

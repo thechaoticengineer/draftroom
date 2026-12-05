@@ -5,6 +5,7 @@
 #include <QQuickStyle>
 #include <QStandardPaths>
 
+#include "draftdocument.h"
 #include "drafts.h"
 #include "publishing.h"
 #include "review.h"
@@ -20,11 +21,13 @@ int main(int argc, char **argv)
     QQuickStyle::setStyle("Material");
 
     Drafts drafts(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
-    Review review(drafts);
+    DraftDocument editorDocument;
+    Review review(drafts, editorDocument);
     Publishing publishing(drafts);
     Theme theme;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("drafts", &drafts);
+    engine.rootContext()->setContextProperty("editorDocument", &editorDocument);
     engine.rootContext()->setContextProperty("review", &review);
     engine.rootContext()->setContextProperty("publishing", &publishing);
     engine.rootContext()->setContextProperty("theme", &theme);

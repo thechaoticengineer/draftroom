@@ -14,6 +14,7 @@
 #include <QTextBlock>
 #include <QtTest>
 
+#include "draftdocument.h"
 #include "drafts.h"
 #include "publishing.h"
 #include "review.h"
@@ -112,11 +113,13 @@ private slots:
         Drafts drafts(directory.path());
         drafts.setTitle("A habit worth keeping");
         drafts.setBody(opening + line + closing);
-        Review review(drafts, QCoreApplication::applicationFilePath());
+        DraftDocument editorDocument;
+        Review review(drafts, editorDocument, QCoreApplication::applicationFilePath());
         Publishing publishing(drafts);
         Theme theme;
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("drafts", &drafts);
+        engine.rootContext()->setContextProperty("editorDocument", &editorDocument);
         engine.rootContext()->setContextProperty("review", &review);
         engine.rootContext()->setContextProperty("publishing", &publishing);
         engine.rootContext()->setContextProperty("theme", &theme);
@@ -145,6 +148,13 @@ private slots:
         QVERIFY(std::any_of(formats.cbegin(), formats.cend(), [&excerpt](const auto &format) {
             return format.start == 0 && format.length == excerpt.size() && format.format.fontUnderline();
         }));
+        editorDocument.findText("working", start);
+        const auto overlappingFormats = document->findBlock(start).layout()->formats();
+        QVERIFY(std::any_of(overlappingFormats.cbegin(), overlappingFormats.cend(), [&excerpt](const auto &format) {
+            return format.start == excerpt.indexOf("working") && format.length == 7
+                && format.format.fontUnderline() && format.format.background().style() != Qt::NoBrush;
+        }));
+        editorDocument.findText({}, 0);
         review.reveal(0);
         QVERIFY(review.findings().first().toMap().value("example").toString().isEmpty());
 
@@ -170,6 +180,77 @@ private slots:
         QCOMPARE(review.findings().first().toMap().value("example").toString(), "I’ve been working");
         QVERIFY(drafts.body().contains("I have been working"));
         QVERIFY(drafts.save());
+    }
+
+    void findsTextUsingTheEditorShortcuts()
+    {
+        QTemporaryDir directory;
+        Drafts drafts(directory.path());
+        const QString body = QString::fromUtf8("I took my bicycle out. 🚲 It was a quiet morning.\n")
+            + QString("I kept going for another block.\n").repeated(60)
+            + "QUIET evenings remind me to slow down.\nI let the quiet settle.";
+        drafts.setTitle("A quiet day");
+        drafts.setBody(body);
+        DraftDocument editorDocument;
+        Review review(drafts, editorDocument);
+        Publishing publishing(drafts);
+        Theme theme;
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("drafts", &drafts);
+        engine.rootContext()->setContextProperty("editorDocument", &editorDocument);
+        engine.rootContext()->setContextProperty("review", &review);
+        engine.rootContext()->setContextProperty("publishing", &publishing);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        auto *editor = window->findChild<QObject *>("editor");
+        auto *field = window->findChild<QObject *>("findField");
+        auto *count = window->findChild<QObject *>("findCount");
+        auto *scrollView = window->findChild<QObject *>("editorScroll");
+        QVERIFY(editor && field && count && scrollView);
+        auto *viewport = scrollView->property("contentItem").value<QObject *>();
+        QVERIFY(viewport);
+        QVERIFY(editor->setProperty("cursorPosition", 0));
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(field->property("activeFocus").toBool());
+        for (const auto key : {Qt::Key_Q, Qt::Key_U, Qt::Key_I, Qt::Key_E, Qt::Key_T})
+            QTest::keyClick(window, key);
+        QCOMPARE(count->property("text").toString(), "1 of 3");
+        QCOMPARE(editorDocument.matchPosition(), body.indexOf("quiet"));
+
+        QTest::keyClick(window, Qt::Key_Return, Qt::ShiftModifier);
+        QCOMPARE(count->property("text").toString(), "3 of 3");
+        QCOMPARE(editorDocument.matchPosition(), body.lastIndexOf("quiet"));
+        QTRY_VERIFY(viewport->property("contentY").toDouble() > 0);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(count->property("text").toString(), "1 of 3");
+        QTRY_COMPARE(viewport->property("contentY").toDouble(), 0.0);
+
+        const auto screenshot = qEnvironmentVariable("DRAFTROOM_SCREENSHOT");
+        if (!screenshot.isEmpty())
+            QTRY_VERIFY(window->grabWindow().save(screenshot));
+
+        const int position = editorDocument.matchPosition();
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(editor->property("activeFocus").toBool());
+        QVERIFY(!field->property("visible").toBool());
+        QCOMPARE(editor->property("cursorPosition").toInt(), position);
+        QCOMPARE(editorDocument.matchCount(), 0);
+        QCOMPARE(drafts.body(), body);
+
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_Z);
+        QCOMPARE(count->property("text").toString(), "No matches");
+        drafts.newDraft();
+        QCOMPARE(editorDocument.matchCount(), 0);
+        auto *document = editor->property("textDocument").value<QQuickTextDocument *>()->textDocument();
+        QTextCursor edit(document);
+        edit.insertText("A zest for reading.");
+        QTRY_COMPARE(count->property("text").toString(), "1 of 1");
     }
 
     void attachesAndExportsTheAuthorsRecording()
@@ -234,7 +315,8 @@ private slots:
         Drafts drafts(directory.path());
         drafts.setTitle("Learning to run");
         drafts.setBody("I am working on this since Monday. Yesterday I go to the park. I enjoyed the quiet.");
-        Review review(drafts);
+        DraftDocument editorDocument;
+        Review review(drafts, editorDocument);
         review.start(0, 0);
         QTRY_VERIFY_WITH_TIMEOUT(!review.busy(), 90000);
         QVERIFY2(!review.assessment().isEmpty(), qPrintable(review.status()));

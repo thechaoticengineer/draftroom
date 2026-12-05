@@ -1,5 +1,6 @@
 #include "review.h"
 
+#include "draftdocument.h"
 #include "drafts.h"
 
 #include <QDir>
@@ -7,42 +8,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QStandardPaths>
-#include <QSyntaxHighlighter>
-#include <QTextBlock>
 #include <algorithm>
 
-class ReviewHighlighter : public QSyntaxHighlighter
-{
-public:
-    explicit ReviewHighlighter(QObject *parent) : QSyntaxHighlighter(parent) {}
-
-    struct Mark {
-        int start;
-        int end;
-        bool style;
-    };
-    QVector<Mark> marks;
-
-protected:
-    void highlightBlock(const QString &text) override
-    {
-        const int offset = currentBlock().position();
-        for (const auto &mark : marks) {
-            const int start = std::max(mark.start - offset, 0);
-            const int end = std::min(mark.end - offset, int(text.size()));
-            if (start >= end)
-                continue;
-            QTextCharFormat format;
-            format.setUnderlineStyle(QTextCharFormat::SingleUnderline);
-            format.setUnderlineColor(QColor(mark.style ? "#9ad2c2" : "#ffab93"));
-            setFormat(start, end - start, format);
-        }
-    }
-};
-
-Review::Review(Drafts &drafts, const QString &executable, QObject *parent)
-    : QObject(parent), m_drafts(drafts), m_executable(executable),
-      m_highlighter(new ReviewHighlighter(this))
+Review::Review(Drafts &drafts, DraftDocument &document, const QString &executable, QObject *parent)
+    : QObject(parent), m_drafts(drafts), m_document(document), m_executable(executable)
 {
     m_timeout.setSingleShot(true);
     connect(&m_timeout, &QTimer::timeout, this, [this] {
@@ -81,11 +50,6 @@ Review::~Review()
     }
 }
 
-void Review::attach(QQuickTextDocument *document)
-{
-    m_highlighter->setDocument(document ? document->textDocument() : nullptr);
-}
-
 bool Review::Finding::matches() const
 {
     return !cursor.isNull() && cursor.selectedText() == excerpt;
@@ -120,8 +84,8 @@ void Review::loadDraft()
         else if (originalStart >= before.size() - suffix)
             start = originalStart + (after.size() - before.size());
         QTextCursor cursor;
-        if (start >= 0 && m_highlighter->document() && after.mid(start, excerpt.size()) == excerpt) {
-            cursor = QTextCursor(m_highlighter->document());
+        if (start >= 0 && m_document.document() && after.mid(start, excerpt.size()) == excerpt) {
+            cursor = QTextCursor(m_document.document());
             cursor.setPosition(start);
             cursor.setPosition(start + excerpt.size(), QTextCursor::KeepAnchor);
             cursor.setKeepPositionOnInsert(true);
@@ -315,19 +279,19 @@ void Review::reveal(int index)
 void Review::refreshFindings()
 {
     QVariantList view;
-    m_highlighter->marks.clear();
+    QVector<DraftDocument::ReviewMark> marks;
     for (const auto &finding : m_findings) {
         const bool matches = finding.matches();
         if (matches) {
             const bool style = finding.category == "style" || finding.category == "clarity";
-            m_highlighter->marks.append({finding.cursor.selectionStart(), finding.cursor.selectionEnd(), style});
+            marks.append({finding.cursor.selectionStart(), finding.cursor.selectionEnd(), style});
         }
         view.append(QVariantMap{{"excerpt", finding.excerpt}, {"category", finding.category},
                                 {"explanation", finding.explanation}, {"hint", finding.hint},
                                 {"hasExample", !finding.example.isEmpty()}, {"located", matches},
                                 {"example", finding.revealed && !matches ? finding.example : QString()}});
     }
-    m_highlighter->rehighlight();
+    m_document.setReviewMarks(std::move(marks));
     if (view != m_view) {
         m_view = view;
         emit findingsChanged();

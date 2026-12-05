@@ -24,6 +24,7 @@ ApplicationWindow {
                                         + 0.114 * theme.accent.b) >= 0.5 ? "#111214" : "white"
     property bool loadingDraft: true
     property bool reviewOpen: false
+    property bool findOpen: false
 
     function loadDraft() {
         loadingDraft = true
@@ -32,6 +33,8 @@ ApplicationWindow {
         loadingDraft = false
         review.loadDraft()
         reviewOpen = review.assessment.length > 0 || review.busy
+        if (findOpen)
+            searchFromCursor()
     }
 
     function reviewDraft() {
@@ -39,8 +42,58 @@ ApplicationWindow {
         review.start(editor.selectionStart, editor.selectionEnd)
     }
 
+    function openFind() {
+        if (!findOpen) {
+            findOpen = true
+            searchFromCursor()
+        }
+        findField.forceActiveFocus()
+        findField.selectAll()
+    }
+
+    function closeFind() {
+        const position = editorDocument.matchPosition
+        findOpen = false
+        editorDocument.findText("", 0)
+        if (position >= 0)
+            editor.cursorPosition = position
+        editor.forceActiveFocus()
+    }
+
+    function searchFromCursor() {
+        editorDocument.findText(findField.text, editor.cursorPosition)
+        Qt.callLater(window.scrollToMatch)
+    }
+
+    function refreshFind() {
+        if (findOpen && findField.length > 0) {
+            const previous = editorDocument.matchPosition
+            editorDocument.findText(findField.text, previous >= 0 ? previous : editor.cursorPosition)
+        }
+    }
+
+    function stepFind(direction) {
+        editorDocument.stepMatch(direction)
+        scrollToMatch()
+    }
+
+    function scrollToMatch() {
+        const position = editorDocument.matchPosition
+        if (!findOpen || position < 0)
+            return
+
+        const viewport = editorScroll.contentItem
+        const rect = editor.positionToRectangle(position)
+        const top = rect.y + editor.y
+        const bottom = top + rect.height
+        if (top < viewport.contentY)
+            viewport.contentY = Math.max(0, top - 12)
+        else if (bottom > viewport.contentY + viewport.height)
+            viewport.contentY = Math.min(viewport.contentHeight - viewport.height, bottom - viewport.height + 12)
+    }
+
     Component.onCompleted: {
-        review.attach(editor.textDocument)
+        editorDocument.attach(editor.textDocument)
         loadDraft()
         editor.forceActiveFocus()
     }
@@ -54,6 +107,8 @@ ApplicationWindow {
     Shortcut { sequences: [StandardKey.New]; onActivated: drafts.newDraft() }
     Shortcut { sequences: [StandardKey.Save]; onActivated: drafts.save() }
     Shortcut { sequences: [StandardKey.Quit]; onActivated: window.close() }
+    Shortcut { sequences: [StandardKey.Find]; onActivated: window.openFind() }
+    Shortcut { sequence: "Escape"; enabled: window.findOpen; onActivated: window.closeFind() }
     Shortcut {
         sequences: ["Ctrl+Return", "Ctrl+Enter"]
         enabled: reviewButton.enabled
@@ -168,7 +223,77 @@ ApplicationWindow {
                         background: Item {}
                         onTextEdited: drafts.setTitle(text)
                     }
+                    RowLayout {
+                        visible: window.findOpen
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 26
+                        Layout.rightMargin: 26
+                        Layout.topMargin: 4
+                        spacing: 6
+
+                        TextField {
+                            id: findField
+                            objectName: "findField"
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Find in draft")
+                            Accessible.name: placeholderText
+                            Material.containerStyle: Material.Filled
+                            onTextChanged: {
+                                if (window.findOpen)
+                                    window.searchFromCursor()
+                            }
+                            Keys.onPressed: function(event) {
+                                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                    && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                                    window.stepFind(event.modifiers & Qt.ShiftModifier ? -1 : 1)
+                                    event.accepted = true
+                                }
+                            }
+                        }
+                        Label {
+                            objectName: "findCount"
+                            visible: findField.length > 0
+                            color: window.muted
+                            text: editorDocument.matchCount > 0
+                                ? qsTr("%1 of %2").arg(editorDocument.matchNumber).arg(editorDocument.matchCount)
+                                : qsTr("No matches")
+                        }
+                        ToolButton {
+                            text: "↑"
+                            font.pixelSize: 18
+                            enabled: editorDocument.matchCount > 0
+                            Accessible.name: qsTr("Previous match")
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Previous match (Shift+Enter)")
+                            onClicked: {
+                                window.stepFind(-1)
+                                findField.forceActiveFocus()
+                            }
+                        }
+                        ToolButton {
+                            text: "↓"
+                            font.pixelSize: 18
+                            enabled: editorDocument.matchCount > 0
+                            Accessible.name: qsTr("Next match")
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Next match (Enter)")
+                            onClicked: {
+                                window.stepFind(1)
+                                findField.forceActiveFocus()
+                            }
+                        }
+                        ToolButton {
+                            text: "×"
+                            font.pixelSize: 20
+                            Accessible.name: qsTr("Close search")
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Close search (Esc)")
+                            onClicked: window.closeFind()
+                        }
+                    }
                     ScrollView {
+                        id: editorScroll
+                        objectName: "editorScroll"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.topMargin: 14
@@ -191,8 +316,11 @@ ApplicationWindow {
                             rightPadding: 30
                             background: Item {}
                             onTextChanged: {
-                                if (!window.loadingDraft)
+                                if (!window.loadingDraft) {
                                     drafts.setBody(text)
+                                    if (window.findOpen)
+                                        Qt.callLater(window.refreshFind)
+                                }
                             }
 
                             TapHandler {
