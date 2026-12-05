@@ -53,7 +53,11 @@ Review::~Review()
 int Review::score() const
 {
     const int value = m_round.value("score").toInt();
-    return value >= 1 && value <= 10 ? value : 0;
+    // Reviews saved on the original ten-point scale have no scale field.
+    const int scale = m_round.value("score_scale").toInt(10);
+    if ((scale != 10 && scale != 100) || value < 1 || value > scale)
+        return 0;
+    return scale == 10 ? value * 10 : value;
 }
 
 bool Review::Finding::matches() const
@@ -227,6 +231,7 @@ void Review::finish(int exitCode, QProcess::ExitStatus exitStatus)
             break;
     }
     result.insert("findings", findings);
+    result.insert("score_scale", 100);
     result.insert("body", m_body);
     result.insert("text", m_text);
     result.insert("selection", m_selection);

@@ -136,6 +136,10 @@ private slots:
         QVERIFY(scope);
         QCOMPARE(review.score(), 0);
         QCOMPARE(scope->property("text").toString(), "Full draft");
+        drafts.setReview(0, {{"assessment", "The opening is clear."}, {"score", 7}});
+        review.loadDraft();
+        QCOMPARE(review.score(), 70);
+        QCOMPARE(scope->property("text").toString(), "Overall score 70/100");
         const int start = opening.size();
         QVERIFY(QMetaObject::invokeMethod(editor, "select", Q_ARG(int, start), Q_ARG(int, start + line.size())));
         QCOMPARE(button->property("text").toString(), "Review selection");
@@ -144,8 +148,8 @@ private slots:
         QVERIFY2(!review.assessment().isEmpty(), qPrintable(review.status()));
         QCOMPARE(drafts.body(), opening + line + closing);
         QVERIFY(review.selectionReview());
-        QCOMPARE(review.score(), 7);
-        QCOMPARE(scope->property("text").toString(), "Selection score 7/10");
+        QCOMPARE(review.score(), 74);
+        QCOMPARE(scope->property("text").toString(), "Selection score 74/100");
         QCOMPARE(review.findings().size(), 1);
         QCOMPARE(review.findingAt(start + 2), 0);
         QCOMPARE(review.findingStart(0), start);
@@ -327,14 +331,14 @@ private slots:
         review.start(0, 0);
         QTRY_VERIFY_WITH_TIMEOUT(!review.busy(), 90000);
         QVERIFY2(!review.assessment().isEmpty(), qPrintable(review.status()));
-        QVERIFY(review.score() >= 1 && review.score() <= 10);
+        QVERIFY(review.score() >= 1 && review.score() <= 100);
         QVERIFY(!review.findings().isEmpty());
 
         drafts.setBody("I have been working on this since Monday. Yesterday I went to the park. I enjoyed the quiet.");
         review.start(0, 0);
         QTRY_VERIFY_WITH_TIMEOUT(!review.busy(), 90000);
         QVERIFY2(!review.assessment().isEmpty(), qPrintable(review.status()));
-        QVERIFY(review.score() >= 1 && review.score() <= 10);
+        QVERIFY(review.score() >= 1 && review.score() <= 100);
         QVERIFY(!review.progress().isEmpty());
     }
 };
@@ -358,7 +362,7 @@ int main(int argc, char **argv)
         QJsonArray findings{sample};
         if (qEnvironmentVariableIsEmpty("DRAFTROOM_SCREENSHOT"))
             findings.append(unmatched);
-        const QJsonObject response{{"score", 7},
+        const QJsonObject response{{"score", 74},
                                    {"assessment", "The sequence is easy to follow. Check the tense when you describe a habit that started in the past."},
                                    {"progress", ""}, {"findings", findings}};
         for (int i = 1; i + 1 < argc; ++i) {

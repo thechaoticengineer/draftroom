@@ -2,7 +2,7 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "score": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "score": { "type": "integer", "minimum": 1, "maximum": 100 },
     "assessment": { "type": "string" },
     "progress": { "type": "string" },
     "findings": {

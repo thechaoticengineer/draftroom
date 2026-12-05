@@ -99,7 +99,7 @@ Rectangle {
                     text: {
                         if (panel.coach.score > 0) {
                             const label = panel.coach.selectionReview
-                                ? qsTr("Selection score %1/10") : qsTr("Overall score %1/10")
+                                ? qsTr("Selection score %1/100") : qsTr("Overall score %1/100")
                             return label.arg(panel.coach.score)
                         }
                         return panel.coach.selectionReview ? qsTr("Selected text") : qsTr("Full draft")

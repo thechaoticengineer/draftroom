@@ -18,7 +18,7 @@ For a launcher entry, `./bin/install` builds and installs the local Arch package
 ## Write and revise
 
 1. Pick a draft or choose **New draft**. Draftroom saves your title and text as you work and reopens the most recent draft.
-2. Select a passage or leave the cursor in the body and choose **Review with Codex**. The panel scores the reviewed text out of 10 based on clarity, grammar, and phrasing. It also shows an assessment, underlined passages, and a hint for each finding. Click an underlined passage to find its note, or click the quotation in a note to jump back to it.
+2. Select a passage or leave the cursor in the body and choose **Review with Codex**. The panel scores the reviewed text out of 100 based on clarity, grammar, and phrasing. It also shows an assessment, underlined passages, and a hint for each finding. Click an underlined passage to find its note, or click the quotation in a note to jump back to it.
 3. Try a change in the editor. After you edit the marked passage, **Show example** reveals a local suggestion when one is available. Review again to get feedback on the latest version and what improved since the previous comparable review.
 4. Choose **Attach audio** to add your recording to the draft. **Play** opens it in your audio player. When ready, copy your title into a new Substack article, use **Copy body** to transfer your text, and upload the file exported by **Save audio**. [Substack voiceover instructions](https://support.substack.com/hc/en-us/articles/7265784112916-How-do-I-add-a-voiceover-to-my-Substack-post)
 
