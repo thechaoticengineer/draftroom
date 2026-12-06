@@ -3,6 +3,7 @@
         <file alias="version.txt">../VERSION</file>
         <file>Main.qml</file>
         <file>ReviewPanel.qml</file>
+        <file>WritingActivity.qml</file>
         <file>review-prompt.txt</file>
         <file>review-schema.json</file>
     </qresource>

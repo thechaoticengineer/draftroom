@@ -194,6 +194,48 @@ private slots:
         QCOMPARE(library.readAll(), "{broken");
     }
 
+    void showsLiveDraftCountsAndWritingActivity()
+    {
+        QTemporaryDir directory;
+        Drafts drafts(directory.path());
+        DraftDocument editorDocument;
+        Review review(drafts, editorDocument, QCoreApplication::applicationFilePath());
+        Publishing publishing(drafts);
+        Theme theme;
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("drafts", &drafts);
+        engine.rootContext()->setContextProperty("editorDocument", &editorDocument);
+        engine.rootContext()->setContextProperty("review", &review);
+        engine.rootContext()->setContextProperty("publishing", &publishing);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(820, 500);
+        auto *editor = window->findChild<QQuickItem *>("editor");
+        auto *counts = window->findChild<QQuickItem *>("draftTextCounts");
+        auto *button = window->findChild<QObject *>("activityButton");
+        auto *dialog = window->findChild<QObject *>("writingActivity");
+        auto *calendar = window->findChild<QQuickItem *>("writingCalendar");
+        QVERIFY(editor && counts && button && dialog && calendar);
+        QCOMPARE(counts->property("text").toString(), "0 words · 0 characters");
+        QVERIFY(editor->setProperty("text", "Hello world"));
+        QCOMPARE(counts->property("text").toString(), "2 words · 11 characters");
+
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QCOMPARE(dialog->property("activity").value<QVariantMap>().value("words").toInt(), 2);
+        QVERIFY(drafts.save());
+        QCOMPARE(dialog->property("activity").value<QVariantMap>().value("writingDays").toInt(), 1);
+        QTRY_VERIFY(calendar->childrenRect().width() > 0);
+        QVERIFY(calendar->childrenRect().width() <= calendar->width() + 1);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        drafts.newDraft();
+        QCOMPARE(counts->property("text").toString(), "0 words · 0 characters");
+    }
+
     void reviewsASelectionAndWaitsForAnAttempt()
     {
         QTemporaryDir directory;

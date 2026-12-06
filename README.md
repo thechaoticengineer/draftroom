@@ -26,6 +26,8 @@ To install from a checkout, run `./bin/install`. To build the local package alon
 
 The draft library and copies of recordings live under `${XDG_DATA_HOME:-$HOME/.local/share}/draftroom`. Starting a review sends the title, selected text or draft body, and the previous reviewed text and assessment to Codex for comparison.
 
+The counter below the editor updates as you type. It counts words and characters in the draft body, including spaces and line breaks in the character count. **Activity** shows totals across all drafts, writing streaks, and a calendar of the last 12 months. A day is marked when a body change saves locally. Drafts written before tracking began contribute to the totals, and the calendar starts collecting days with the next saved edit.
+
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+N | New draft |

@@ -177,15 +177,42 @@ ApplicationWindow {
         }
     }
 
-    Shortcut { sequences: [StandardKey.New]; onActivated: drafts.newDraft() }
+    WritingActivity {
+        id: writingActivity
+        parent: Overlay.overlay
+        library: drafts
+        accent: theme.accent
+        surface: window.surface
+        outline: window.outline
+        muted: window.muted
+        corner: theme.radius
+    }
+
+    Shortcut {
+        sequences: [StandardKey.New]
+        enabled: !writingActivity.visible
+        onActivated: drafts.newDraft()
+    }
     Shortcut { sequences: [StandardKey.Save]; onActivated: drafts.save() }
     Shortcut { sequences: [StandardKey.Quit]; onActivated: window.close() }
-    Shortcut { sequences: [StandardKey.Find]; onActivated: window.openFind(false) }
-    Shortcut { sequence: "Ctrl+H"; enabled: drafts.editable; onActivated: window.openFind(true) }
-    Shortcut { sequence: "Escape"; enabled: window.findOpen; onActivated: window.closeFind() }
+    Shortcut {
+        sequences: [StandardKey.Find]
+        enabled: !writingActivity.visible
+        onActivated: window.openFind(false)
+    }
+    Shortcut {
+        sequence: "Ctrl+H"
+        enabled: drafts.editable && !writingActivity.visible
+        onActivated: window.openFind(true)
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: window.findOpen && !writingActivity.visible
+        onActivated: window.closeFind()
+    }
     Shortcut {
         sequences: ["Ctrl+Return", "Ctrl+Enter"]
-        enabled: reviewButton.enabled
+        enabled: reviewButton.enabled && !writingActivity.visible
         onActivated: window.reviewDraft()
     }
 
@@ -217,6 +244,12 @@ ApplicationWindow {
                     drafts.newDraft()
                     headline.forceActiveFocus()
                 }
+            }
+            Button {
+                objectName: "activityButton"
+                text: qsTr("Activity")
+                enabled: drafts.editable
+                onClicked: writingActivity.open()
             }
             Item { Layout.fillWidth: true }
             Label {
@@ -442,6 +475,21 @@ ApplicationWindow {
                                 }
                             }
                         }
+                    }
+
+                    Label {
+                        objectName: "draftTextCounts"
+                        Layout.alignment: Qt.AlignRight
+                        Layout.rightMargin: 24
+                        Layout.topMargin: 4
+                        Layout.bottomMargin: 12
+                        color: window.muted
+                        font.pixelSize: 12
+                        readonly property string words: Number(drafts.wordCount).toLocaleString(Qt.locale(), "f", 0)
+                        readonly property string characters: Number(drafts.characterCount).toLocaleString(Qt.locale(), "f", 0)
+                        text: qsTr("%1 · %2")
+                            .arg((drafts.wordCount === 1 ? qsTr("%1 word") : qsTr("%1 words")).arg(words))
+                            .arg((drafts.characterCount === 1 ? qsTr("%1 character") : qsTr("%1 characters")).arg(characters))
                     }
                 }
             }
