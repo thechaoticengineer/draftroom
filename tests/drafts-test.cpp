@@ -236,7 +236,7 @@ private slots:
         QCOMPARE(counts->property("text").toString(), "0 words · 0 characters");
     }
 
-    void reviewsASelectionAndWaitsForAnAttempt()
+    void reviewsASelectionAndRevealsAnExampleOnRequest()
     {
         QTemporaryDir directory;
         const QString excerpt = QString::fromUtf8("I’m working");
@@ -299,8 +299,32 @@ private slots:
                 && format.format.fontUnderline() && format.format.background().style() != Qt::NoBrush;
         }));
         editorDocument.findText({}, 0);
-        review.reveal(0);
         QVERIFY(review.findings().first().toMap().value("example").toString().isEmpty());
+        const auto findExampleButton = [window]() -> QQuickItem * {
+            QList<QQuickItem *> items{window->contentItem()};
+            while (!items.isEmpty()) {
+                auto *item = items.takeLast();
+                if (item->objectName() == "showExampleButton")
+                    return item;
+                items.append(item->childItems());
+            }
+            return nullptr;
+        };
+        auto *showExample = findExampleButton();
+        QVERIFY(showExample);
+        QVERIFY(showExample->isVisible() && showExample->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(showExample, "clicked"));
+        QCOMPARE(review.findings().first().toMap().value("example").toString(), "I’ve been working");
+        QCOMPARE(drafts.body(), opening + line + closing);
+        QCOMPARE(review.findingStart(0), start);
+
+        QVERIFY(drafts.save());
+        review.loadDraft();
+        QVERIFY(review.findings().first().toMap().value("example").toString().isEmpty());
+        showExample = findExampleButton();
+        QVERIFY(showExample && showExample->isVisible() && showExample->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(showExample, "clicked"));
+        QCOMPARE(review.findings().first().toMap().value("example").toString(), "I’ve been working");
 
         QVERIFY(QMetaObject::invokeMethod(editor, "deselect"));
         QVERIFY(window->setProperty("reviewOpen", false));
@@ -354,7 +378,6 @@ private slots:
         QTRY_COMPARE(review.findingStart(0), -1);
         QTRY_VERIFY(!review.findings().first().toMap().value("located").toBool());
         QTRY_VERIFY(!tooltip->property("opened").toBool());
-        review.reveal(0);
         QCOMPARE(review.findings().first().toMap().value("example").toString(), "I’ve been working");
         QVERIFY(drafts.body().contains("I have been working"));
         QVERIFY(drafts.save());

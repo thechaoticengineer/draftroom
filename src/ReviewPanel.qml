@@ -182,16 +182,9 @@ Rectangle {
                                 wrapMode: Text.Wrap
                                 color: panel.muted
                             }
-                            Label {
-                                Layout.fillWidth: true
-                                visible: card.modelData.located && card.modelData.hasExample
-                                text: qsTr("Try editing this passage to unlock an example.")
-                                wrapMode: Text.Wrap
-                                color: panel.muted
-                                font.pixelSize: 12
-                            }
                             Button {
-                                visible: !card.modelData.located && card.modelData.hasExample && !card.modelData.example
+                                objectName: "showExampleButton"
+                                visible: card.modelData.hasExample && !card.modelData.example
                                 text: qsTr("Show example")
                                 flat: true
                                 onClicked: panel.coach.reveal(card.index)

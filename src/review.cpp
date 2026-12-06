@@ -289,10 +289,13 @@ int Review::findingStart(int index) const
 
 void Review::reveal(int index)
 {
-    if (index >= 0 && index < m_findings.size() && !m_findings.at(index).matches()) {
-        m_findings[index].revealed = true;
-        refreshFindings();
-    }
+    if (index < 0 || index >= m_findings.size())
+        return;
+    auto &finding = m_findings[index];
+    if (finding.example.isEmpty() || finding.revealed)
+        return;
+    finding.revealed = true;
+    refreshFindings();
 }
 
 void Review::refreshFindings()
@@ -308,7 +311,7 @@ void Review::refreshFindings()
         view.append(QVariantMap{{"excerpt", finding.excerpt}, {"category", finding.category},
                                 {"explanation", finding.explanation}, {"hint", finding.hint},
                                 {"hasExample", !finding.example.isEmpty()}, {"located", matches},
-                                {"example", finding.revealed && !matches ? finding.example : QString()}});
+                                {"example", finding.revealed ? finding.example : QString()}});
     }
     m_document.setReviewMarks(std::move(marks));
     if (view != m_view) {

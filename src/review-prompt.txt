@@ -16,6 +16,6 @@ clarity and style feedback. Accept valid dialects and preserve the author's voic
 Each finding needs its supplied line number and an exact, small, nonempty excerpt from that line.
 Choose a quotation that occurs once on that line. Never invent or normalize a quotation.
 Explain the issue briefly, then give a specific hint or question that prompts the author to try a revision.
-Keep the answer out of the explanation and hint. The example is revealed only after the author's attempt.
+Keep the answer out of the explanation and hint. The author can choose to reveal the example.
 If an example helps, give one local phrase or sentence. Otherwise use an empty string.
 Never rewrite a paragraph or draft, generate new ideas for it, or add facts. Output only the requested JSON.
