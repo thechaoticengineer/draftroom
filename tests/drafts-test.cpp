@@ -82,6 +82,96 @@ private slots:
         QCOMPARE(reopened.body(), QString::fromUtf8("I heard the café close.\nI kept walking."));
     }
 
+    void countsDraftBodiesAndTracksOnlySavedWriting()
+    {
+        QTemporaryDir directory;
+        const QString body = QString::fromUtf8("One cafe\u0301.\nTwo 🙂");
+        QFile library(directory.filePath("drafts.json"));
+        QVERIFY(library.open(QIODevice::WriteOnly));
+        const QJsonObject draft{{"id", "3e8b7187-0544-4a46-9e90-d42631928bf7"},
+                                {"title", "An old draft"}, {"body", body}};
+        const QJsonObject root{{"version", 1}, {"active", 0}, {"drafts", QJsonArray{draft}}};
+        QVERIFY(library.write(QJsonDocument(root).toJson()) > 0);
+        library.close();
+
+        {
+            Drafts drafts(directory.path());
+            QVERIFY(drafts.editable());
+            QCOMPARE(drafts.wordCount(), 3);
+            QCOMPARE(drafts.characterCount(), 15);
+            QCOMPARE(drafts.writingActivity().value("writingDays").toInt(), 0);
+
+            drafts.setTitle("Edited title");
+            drafts.setBody("A temporary edit");
+            drafts.setBody(body);
+            QVERIFY(drafts.save());
+            drafts.newDraft();
+            QCOMPARE(drafts.wordCount(), 0);
+            QCOMPARE(drafts.characterCount(), 0);
+            QVERIFY(drafts.save());
+            QCOMPARE(drafts.writingActivity().value("writingDays").toInt(), 0);
+
+            drafts.setBody("Done!");
+            QCOMPARE(drafts.wordCount(), 1);
+            QCOMPARE(drafts.characterCount(), 5);
+            QCOMPARE(drafts.writingActivity().value("writingDays").toInt(), 0);
+            QVERIFY(drafts.openDraft(0));
+            QCOMPARE(drafts.wordCount(), 3);
+            QCOMPARE(drafts.characterCount(), 15);
+            drafts.setBody(body + "!");
+            QVERIFY(drafts.save());
+        }
+
+        Drafts reopened(directory.path());
+        const auto activity = reopened.writingActivity();
+        QCOMPARE(activity.value("drafts").toInt(), 2);
+        QCOMPARE(activity.value("words").toInt(), 4);
+        QCOMPARE(activity.value("characters").toInt(), 21);
+        QCOMPARE(activity.value("writingDays").toInt(), 1);
+        QCOMPARE(activity.value("currentStreak").toInt(), 1);
+        QCOMPARE(activity.value("longestStreak").toInt(), 1);
+    }
+
+    void tracksStreaksAndUpdatesActivityAfterASuccessfulSave()
+    {
+        QTemporaryDir directory;
+        const auto today = QDate::currentDate();
+        auto date = [today](int offset) { return today.addDays(offset).toString(Qt::ISODate); };
+        const QJsonArray days{date(-6), date(-5), date(-4), date(-2), date(-1)};
+        const QJsonObject draft{{"id", "12984a00-4dfa-4ab8-9bbc-7aa487a0be7a"}, {"title", ""}, {"body", "Old"}};
+        const QJsonObject root{{"version", 1}, {"active", 0}, {"drafts", QJsonArray{draft}}, {"writingDays", days}};
+        QFile library(directory.filePath("drafts.json"));
+        QVERIFY(library.open(QIODevice::WriteOnly));
+        QVERIFY(library.write(QJsonDocument(root).toJson()) > 0);
+        library.close();
+
+        Drafts drafts(directory.path());
+        QVERIFY(drafts.editable());
+        const auto activity = drafts.writingActivity();
+        QCOMPARE(activity.value("writingDays").toInt(), 5);
+        QCOMPARE(activity.value("currentStreak").toInt(), 2);
+        QCOMPARE(activity.value("longestStreak").toInt(), 3);
+        const auto calendar = activity.value("days").toList();
+        const int todayIndex = calendar.size() - (8 - today.dayOfWeek());
+        QVERIFY(!calendar.at(todayIndex).toMap().value("active").toBool());
+        QVERIFY(calendar.at(todayIndex - 1).toMap().value("active").toBool());
+        QVERIFY(!calendar.at(todayIndex - 3).toMap().value("active").toBool());
+
+        QVERIFY(library.rename(directory.filePath("backup.json")));
+        QVERIFY(QDir(directory.path()).mkdir("drafts.json"));
+        drafts.setBody("");
+        QVERIFY(!drafts.save());
+        QCOMPARE(drafts.writingActivity().value("writingDays").toInt(), 5);
+        QVERIFY(QDir(directory.path()).rmdir("drafts.json"));
+        QVERIFY(library.rename(directory.filePath("drafts.json")));
+        QVERIFY(drafts.save());
+        const auto saved = drafts.writingActivity();
+        QCOMPARE(saved.value("writingDays").toInt(), 6);
+        QCOMPARE(saved.value("currentStreak").toInt(), 3);
+        QCOMPARE(saved.value("longestStreak").toInt(), 3);
+        QVERIFY(saved.value("days").toList().at(todayIndex).toMap().value("active").toBool());
+    }
+
     void rejectsAnotherWriterAndPreservesAnUnreadableLibrary()
     {
         QTemporaryDir directory;

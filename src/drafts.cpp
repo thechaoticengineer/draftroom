@@ -4,9 +4,12 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QMimeDatabase>
 #include <QSaveFile>
+#include <QTextBoundaryFinder>
 #include <QUuid>
+#include <algorithm>
 
 Drafts::Drafts(const QString &directory, QObject *parent)
     : QObject(parent), m_directory(directory), m_lock(m_directory.filePath("draftroom.lock"))
@@ -28,7 +31,8 @@ Drafts::Drafts(const QString &directory, QObject *parent)
     }
 
     if (m_drafts.isEmpty())
-        m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}, {}});
+        m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}, {}, {}});
+    m_savedBody = body();
 }
 
 bool Drafts::load()
@@ -51,12 +55,82 @@ bool Drafts::load()
         const auto id = item.value("id").toString();
         if (QUuid(id).isNull() || !item.value("title").isString() || !item.value("body").isString())
             return false;
-        loaded.append({id, item.value("title").toString(), item.value("body").toString(),
-                       item.value("review").toObject(), item.value("audio").toObject()});
+        const auto body = item.value("body").toString();
+        loaded.append({id, item.value("title").toString(), body,
+                       item.value("review").toObject(), item.value("audio").toObject(), countText(body)});
+    }
+    for (const auto &entry : root.value("writingDays").toArray()) {
+        const auto date = QDate::fromString(entry.toString(), Qt::ISODate);
+        if (date.isValid())
+            m_writingDays.insert(date);
     }
     m_drafts = std::move(loaded);
     m_active = active;
     return true;
+}
+
+Drafts::TextCounts Drafts::countText(const QString &text)
+{
+    TextCounts counts;
+    QTextBoundaryFinder words(QTextBoundaryFinder::Word, text);
+    for (; words.position() >= 0; words.toNextBoundary()) {
+        if (words.boundaryReasons().testFlag(QTextBoundaryFinder::StartOfItem))
+            ++counts.words;
+    }
+    QTextBoundaryFinder characters(QTextBoundaryFinder::Grapheme, text);
+    while (characters.toNextBoundary() >= 0)
+        ++counts.characters;
+    return counts;
+}
+
+QVariantMap Drafts::writingActivity() const
+{
+    qint64 words = 0;
+    qint64 characters = 0;
+    for (const auto &draft : m_drafts) {
+        words += draft.counts.words;
+        characters += draft.counts.characters;
+    }
+
+    const auto today = QDate::currentDate();
+    const auto yesterday = today.addDays(-1);
+    QDate lastDay;
+    int currentStreak = 0;
+    int longestStreak = 0;
+    int streak = 0;
+    for (const auto &day : m_writingDays) {
+        streak = lastDay.addDays(1) == day ? streak + 1 : 1;
+        longestStreak = std::max(longestStreak, streak);
+        if (day == yesterday || day == today)
+            currentStreak = streak;
+        lastDay = day;
+    }
+
+    const auto firstDay = today.addMonths(-12).addDays(1);
+    const int leadingDays = firstDay.dayOfWeek() - 1;
+    const int dayCount = firstDay.daysTo(today) + 1;
+    const int weekCount = (leadingDays + dayCount + 6) / 7;
+    const QLocale locale;
+    QVariantList days;
+    QVariantList months;
+    days.reserve(weekCount * 7);
+    for (int index = 0; index < weekCount * 7; ++index) {
+        const auto day = firstDay.addDays(index - leadingDays);
+        if (day < firstDay || day > today) {
+            days.append(QVariantMap{});
+            continue;
+        }
+        days.append(QVariantMap{{"date", locale.toString(day, QLocale::LongFormat)},
+                                {"active", m_writingDays.count(day) != 0}});
+        if (day.day() == 1) {
+            months.append(QVariantMap{{"week", index / 7},
+                                      {"name", locale.standaloneMonthName(day.month(), QLocale::ShortFormat)}});
+        }
+    }
+
+    return {{"drafts", m_drafts.size()}, {"words", words}, {"characters", characters},
+            {"writingDays", qint64(m_writingDays.size())}, {"currentStreak", currentStreak},
+            {"longestStreak", longestStreak}, {"weeks", weekCount}, {"days", days}, {"months", months}};
 }
 
 QStringList Drafts::titles() const
@@ -81,8 +155,10 @@ void Drafts::setBody(const QString &body)
     if (!m_editable || body == current().body)
         return;
     current().body = body;
+    current().counts = countText(body);
     markDirty();
     emit bodyChanged();
+    emit textCountsChanged();
 }
 
 void Drafts::setReview(int index, const QJsonObject &review)
@@ -138,8 +214,10 @@ bool Drafts::openDraft(int index)
         return false;
     if (index != m_active) {
         m_active = index;
+        m_savedBody = body();
         markDirty();
         emit activeChanged();
+        emit textCountsChanged();
     }
     return true;
 }
@@ -148,11 +226,13 @@ void Drafts::newDraft()
 {
     if (!m_editable || !save())
         return;
-    m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}, {}});
+    m_drafts.append({QUuid::createUuid().toString(QUuid::WithoutBraces), {}, {}, {}, {}, {}});
     m_active = m_drafts.size() - 1;
+    m_savedBody = body();
     markDirty();
     emit titlesChanged();
     emit activeChanged();
+    emit textCountsChanged();
 }
 
 void Drafts::markDirty()
@@ -175,7 +255,16 @@ bool Drafts::save()
         rows.append(QJsonObject{{"id", draft.id}, {"title", draft.title}, {"body", draft.body},
                                 {"review", draft.review}, {"audio", draft.audio}});
     }
-    const QJsonObject root{{"version", 1}, {"active", m_active}, {"drafts", rows}};
+    const auto today = QDate::currentDate();
+    const bool newWritingDay = body() != m_savedBody && m_writingDays.count(today) == 0;
+    QJsonArray writingDays;
+    for (const auto &day : m_writingDays)
+        writingDays.append(day.toString(Qt::ISODate));
+    if (newWritingDay)
+        writingDays.append(today.toString(Qt::ISODate));
+
+    const QJsonObject root{{"version", 1}, {"active", m_active}, {"drafts", rows},
+                           {"writingDays", writingDays}};
     const auto data = QJsonDocument(root).toJson(QJsonDocument::Compact);
     QSaveFile file(m_directory.filePath("drafts.json"));
     if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
@@ -184,8 +273,13 @@ bool Drafts::save()
         return false;
     }
 
+    m_savedBody = body();
+    if (newWritingDay)
+        m_writingDays.insert(today);
     m_error.clear();
     m_dirty = false;
     emit saveStatusChanged();
+    if (newWritingDay)
+        emit writingDaysChanged();
     return true;
 }
